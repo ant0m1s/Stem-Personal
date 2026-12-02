@@ -11,12 +11,12 @@ import java.util.List;
 import java.util.Optional;
 
 public class ClubDao {
+
     public int insertar(String nombre, String ciudad,
-                        BigDecimal presupuesto) throws SQLException {
+            BigDecimal presupuesto) throws SQLException {
         String sql = "INSERT INTO club(nombre, ciudad, presupuesto) VALUES (?, ?, ?)";
-        try (Connection conexion = Conexion.abrir();
-             PreparedStatement sentencia = conexion.prepareStatement(
-                     sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(
+                sql, Statement.RETURN_GENERATED_KEYS)) {
             sentencia.setString(1, nombre);
             sentencia.setString(2, ciudad);
             sentencia.setBigDecimal(3, presupuesto);
@@ -33,9 +33,7 @@ public class ClubDao {
     public List<Club> listar() throws SQLException {
         String sql = "SELECT id, nombre, ciudad, presupuesto FROM club ORDER BY id";
         List<Club> clubes = new ArrayList<>();
-        try (Connection conexion = Conexion.abrir();
-             PreparedStatement sentencia = conexion.prepareStatement(sql);
-             ResultSet filas = sentencia.executeQuery()) {
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql); ResultSet filas = sentencia.executeQuery()) {
             while (filas.next()) {
                 clubes.add(leerClub(filas));
             }
@@ -45,8 +43,7 @@ public class ClubDao {
 
     public Optional<Club> buscar(int id) throws SQLException {
         String sql = "SELECT id, nombre, ciudad, presupuesto FROM club WHERE id = ?";
-        try (Connection conexion = Conexion.abrir();
-             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setInt(1, id);
             try (ResultSet filas = sentencia.executeQuery()) {
                 if (filas.next()) {
@@ -59,8 +56,7 @@ public class ClubDao {
 
     public boolean cambiarCiudad(int id, String ciudad) throws SQLException {
         String sql = "UPDATE club SET ciudad = ? WHERE id = ?";
-        try (Connection conexion = Conexion.abrir();
-             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setString(1, ciudad);
             sentencia.setInt(2, id);
             return sentencia.executeUpdate() == 1;
@@ -69,8 +65,7 @@ public class ClubDao {
 
     public boolean borrar(int id) throws SQLException {
         String sql = "DELETE FROM club WHERE id = ?";
-        try (Connection conexion = Conexion.abrir();
-             PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setInt(1, id);
             return sentencia.executeUpdate() == 1;
         }
@@ -85,13 +80,26 @@ public class ClubDao {
     }
 
     // R01.1: consulta parametrizada, sin mostrar mensajes ni usar Scanner.
+    public List<Club> listarPorCiudad(String ciudad) throws SQLException {
+        List<Club> resultado = new ArrayList<>();
 
+        String sql = "select id, nombre, ciudad, presupuesto from club "
+                + "where ciudad = ? order by nombre";
+
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+
+            sentencia.setString(1, ciudad);
+
+            try (ResultSet filas = sentencia.executeQuery()) {
+                while (filas.next()) {
+                    resultado.add(leerClub(filas));
+                }
+            }
+        }
+        return resultado;
+    }
 
     // R01.3: LEFT JOIN incluye clubes que tienen cero jugadores.
-
     // R01.4: la FK de MySQL sigue siendo la última garantía.
-
-
     // R01.5: aritmética decimal en MySQL, no en una lista Java.
-
 }
