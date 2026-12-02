@@ -83,16 +83,18 @@ public class ClubDao {
     public List<Club> listarPorCiudad(String ciudad) throws SQLException {
         List<Club> resultado = new ArrayList<>();
 
+        // ? es un parámetro: MYSQL recibe la ciudad como dato, no como SQL
         String sql = "select id, nombre, ciudad, presupuesto from club "
                 + "where ciudad = ? order by nombre";
 
+        //try-with-resources: cierra Connection y PreparedStatement al salir, aunque haya una excepción
         try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql)) {
 
-            sentencia.setString(1, ciudad);
+            sentencia.setString(1, ciudad); // rellena el primer ? (empiezan en 1)
 
             try (ResultSet filas = sentencia.executeQuery()) {
-                while (filas.next()) {
-                    resultado.add(leerClub(filas));
+                while (filas.next()) {                  // recorre fila a fila
+                    resultado.add(leerClub(filas));     //reutiliza el método privada
                 }
             }
         }
@@ -101,6 +103,7 @@ public class ClubDao {
 
     // R01.2: INSERTAR JUGADOR
     public int insertarJugador(String nombre, int dorsal, int clubId) throws SQLException {
+        // Validación previa de datos
         if (nombre == null || nombre.isBlank()) {
             throw new IllegalArgumentException("El nombre del jugador es obligotorio");
         }
@@ -110,14 +113,17 @@ public class ClubDao {
 
         String sql = "insert into jugador(nombre, dorsal, club_id) values (?, ?, ?)";
 
+        //Return_Generated_keys: pide al driver que devuelva el id creado
         try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             sentencia.setString(1, nombre.trim());
             sentencia.setInt(2, dorsal);
             sentencia.setInt(3, clubId);
-            sentencia.executeUpdate();
+            sentencia.executeUpdate(); //aquí salta la SQLException si falla la FK o el UNIQUE
+            //GetGeneratedKeys:. Recupera las primary keys creadas por driver
+
             try (ResultSet claves = sentencia.getGeneratedKeys()) {
                 if (claves.next()) {
-                    return claves.getInt(1);
+                    return claves.getInt(1); //primera (única) columna: el id
                 }
                 throw new SQLException("No se ha generado el ID del jugador");
             }

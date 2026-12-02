@@ -19,6 +19,7 @@ public class Main {
         }
     }
 
+    //Métpdp auxiliar para imprimir R01.1
     private static void mostrarCiudad(ClubDao clubes, String ciudad) throws SQLException {
         List<Club> lista = clubes.listarPorCiudad(ciudad);
         System.out.println("Ciudad\" " + ciudad + "\" -> " + lista.size() + " club(es)");
