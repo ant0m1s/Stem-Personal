@@ -8,6 +8,8 @@ public class Main {
 
     public static void main(String[] args) {
         ClubDao clubes = new ClubDao();
+        JugadorDao jugadores = new JugadorDao();
+        
         try {
             System.out.println("Clubes: " + clubes.listar());
 
@@ -15,6 +17,9 @@ public class Main {
             mostrarCiudad(clubes, "Granada");
             mostrarCiudad(clubes, "Ciudad Inventada");
             mostrarCiudad(clubes, "L'Escala");
+
+            System.out.println("\n Ejercicio 2: insertarJugador");
+            probarEjerciocio2(clubes, jugadores);
 
         } catch (java.sql.SQLException e) {
             System.err.println("Error SQL [" + e.getSQLState() + "]: " + e.getMessage());
@@ -58,7 +63,21 @@ public class Main {
                 System.out.println("EXCEPTION: Club inexistente rechado");
             }
 
-        } finally {
+            //Extra: Capa extra en Java
+            try {
+                jugadores.insertarJugador(" ", -3, clubTemporal);
+            } catch (Exception e) {
+                System.out.println("Datos inválidos rechazados");
+            }
 
+        } finally {
+            if (jugadorTemporal != null) {
+                jugadores.borrarJugador(jugadorTemporal);
+            }
+            if (clubTemporal != null) {
+                clubes.borrar(clubTemporal);
+            }
+            System.out.println("Datos de prueba eliminados");
         }
     }
+}
