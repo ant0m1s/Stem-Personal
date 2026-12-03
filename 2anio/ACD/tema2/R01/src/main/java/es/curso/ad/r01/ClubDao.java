@@ -100,8 +100,28 @@ public class ClubDao {
         }
         return resultado;
     }
-    
+
     // R01.3: LEFT JOIN incluye clubes que tienen cero jugadores.
+    public List<ResumenClub> resumenes() throws SQLException {
+        //LEFT JOIN: mantiene todos los clubes aunque no tengan jugadores
+        //COUNT(j.id): cuenta solos jugadores reales (ignora los NULL) -> 0 si no hay
+        String sql = "select c.id, c.nombre, COUNT(j.id) as total "
+                + "from club c "
+                + "left join jugador j on j.club_id = c.id "
+                + "group by c.id, c.nombre "
+                + "order by c.nombre";
+
+        List<ResumenClub> resultado = new ArrayList<>();
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql); ResultSet filas = sentencia.executeQuery()) {
+            while (filas.next()) {
+                resultado.add(new ResumenClub(filas.getInt("id"),
+                        filas.getString("nombre"),
+                        filas.getLong("total")));
+            }
+        }
+        return resultado;
+
+    }
     // R01.4: la FK de MySQL sigue siendo la última garantía.
     // R01.5: aritmética decimal en MySQL, no en una lista Java.
 }

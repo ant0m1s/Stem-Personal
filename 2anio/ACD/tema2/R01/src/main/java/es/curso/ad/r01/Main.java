@@ -9,18 +9,22 @@ public class Main {
     public static void main(String[] args) {
         ClubDao clubes = new ClubDao();
         JugadorDao jugadores = new JugadorDao();
-        
+
         try {
             System.out.println("Clubes: " + clubes.listar());
 
-            System.out.println("\n Ejercicio 1: listarPorCiudad");
+            //R01- Ej1
+            System.out.println("\nEjercicio 1: listarPorCiudad");
             mostrarCiudad(clubes, "Granada");
             mostrarCiudad(clubes, "Ciudad Inventada");
             mostrarCiudad(clubes, "L'Escala");
-
-            System.out.println("\n Ejercicio 2: insertarJugador");
+            //R01- Ej2
+            System.out.println("\nEjercicio 2: insertarJugador");
             probarEjerciocio2(clubes, jugadores);
 
+            //R01- Ej3
+            System.out.println("\nEjercicio 3: Resumen por club");
+            probarEjerciocio3(clubes);
         } catch (java.sql.SQLException e) {
             System.err.println("Error SQL [" + e.getSQLState() + "]: " + e.getMessage());
         }
@@ -78,6 +82,31 @@ public class Main {
                 clubes.borrar(clubTemporal);
             }
             System.out.println("Datos de prueba eliminados");
+        }
+    }
+
+    private static void probarEjerciocio3(ClubDao clubes) throws SQLException {
+        Integer clubVacio = null;
+        try {
+            System.out.println("Resumen actual: ");
+            for (ResumenClub r : clubes.resumenes()) {
+                System.out.println("  " + r.id() + " | " + r.nombre() + " | jugadores: " + r.totalJugadores());
+            }
+
+            clubVacio = clubes.insertar("Prueba R01 vacío " + System.nanoTime(),
+                    "Granada", new BigDecimal("0.00"));
+            final int idVacio = clubVacio;   // las lambdas necesitan una variable final
+
+            ResumenClub resumenVacio = clubes.resumenes().stream()
+                    .filter(r -> r.id() == idVacio)
+                    .findFirst()
+                    .orElseThrow();   // si no apareciera, el LEFT JOIN estaría mal
+
+            System.out.println("Club vacío creado (ID " + idVacio + ") -> "
+                    + "totalJugadores = " + resumenVacio.totalJugadores());
+        } finally {
+            if (clubVacio != null) clubes.borrar(clubVacio);   // sin jugadores: se puede borrar
+            System.out.println("Club vacío eliminado");
         }
     }
 }
