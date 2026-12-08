@@ -25,8 +25,13 @@ public class Main {
             //R01- Ej3
             System.out.println("\nEjercicio 3: Resumen por club");
             probarEjerciocio3(clubes);
-        } catch (java.sql.SQLException e) {
+
+            System.out.println("\nEjercicio 4: Baja controlada");
+            probarEjercicio4(clubes, jugadores);
+        } catch (SQLException e) {
             System.err.println("Error SQL [" + e.getSQLState() + "]: " + e.getMessage());
+        } catch (IllegalArgumentException e) {
+            System.err.println("Dato no válido: " + e.getMessage());
         }
     }
 
@@ -44,7 +49,7 @@ public class Main {
         Integer jugadorTemporal = null;
         try {
             //Club temporal con nombre único
-            clubTemporal = clubes.insertar("Prueba R01" + System.nanoTime(), "Granada", new BigDecimal(0.00));
+            clubTemporal = clubes.insertar("Prueba R01" + System.nanoTime(), "Granada", new BigDecimal("0.00"));
             System.out.println("Club temporal creado con ID" + clubTemporal);
 
             //Caso 1: alta correcta
@@ -55,7 +60,7 @@ public class Main {
             try {
                 jugadores.insertarJugador("Otro jugador", 7, clubTemporal);
                 System.out.println("Error: Se ha permitido un dorsal repetido");
-            } catch (Exception e) {
+            } catch (SQLException e) {
                 System.out.println("EXCEPTION: Dorsal repetido");
             }
 
@@ -63,14 +68,14 @@ public class Main {
             try {
                 jugadores.insertarJugador("Sin Club", 10, 99999);
                 System.out.println("Error: se ha permitido un club inexistente");
-            } catch (Exception e) {
+            } catch (SQLException e) {
                 System.out.println("EXCEPTION: Club inexistente rechado");
             }
 
             //Extra: Capa extra en Java
             try {
                 jugadores.insertarJugador(" ", -3, clubTemporal);
-            } catch (Exception e) {
+            } catch (IllegalArgumentException e) {
                 System.out.println("Datos inválidos rechazados");
             }
 
@@ -105,8 +110,45 @@ public class Main {
             System.out.println("Club vacío creado (ID " + idVacio + ") -> "
                     + "totalJugadores = " + resumenVacio.totalJugadores());
         } finally {
-            if (clubVacio != null) clubes.borrar(clubVacio);   // sin jugadores: se puede borrar
-            System.out.println("Club vacío eliminado");
+            if (clubVacio != null) {
+                clubes.borrar(clubVacio);   // sin jugadores: se puede borrar
+
+                        }System.out.println("Club vacío eliminado");
         }
     }
+
+    private static void probarEjercicio4(ClubDao clubes, JugadorDao jugadores) throws SQLException {
+        Integer clubConJugador = null;
+        Integer jugadorTemporal = null;
+        try {
+            // Caso 1: ID inexistente -> false (0 filas afectadas)
+            System.out.println("Borrar ID 99999 (no existe): " + clubes.borrarControlado(99999));
+
+            // Caso 2: club con jugadores -> la FK lo impide
+            // Usamos un club TEMPORAL con un jugador, para no arriesgar los datos reales
+            clubConJugador = clubes.insertar("Prueba R01 con jugador " + System.nanoTime(),
+                    "Granada", new BigDecimal("0.00"));
+            jugadorTemporal = jugadores.insertarJugador("Jugador Prueba", 9, clubConJugador);
+            try {
+                clubes.borrarControlado(clubConJugador);
+                System.out.println("ERROR: se ha borrado un club con jugadores");
+            } catch (SQLException e) {
+                System.out.println("Club con jugadores NO borrado -> " + e.getMessage());
+                System.out.println("   SQLState=" + e.getSQLState() + ", código=" + e.getErrorCode());
+                System.out.println("   Error original de MySQL: " + e.getCause().getMessage());
+            }
+
+            // Caso 3: club nuevo vacío -> se borra
+            int clubVacio = clubes.insertar("Prueba R01 vacío " + System.nanoTime(),
+                    "Granada", new BigDecimal("0.00"));
+            System.out.println("Borrar club vacío (ID " + clubVacio + "): "
+                    + clubes.borrarControlado(clubVacio));
+        } finally {
+            // Limpieza en orden: hijo (jugador) y luego padre (club)
+            if (jugadorTemporal != null) jugadores.borrarJugador(jugadorTemporal);
+            if (clubConJugador != null) clubes.borrarControlado(clubConJugador);
+            System.out.println("Datos de prueba eliminados");
+        }
+    }
+
 }

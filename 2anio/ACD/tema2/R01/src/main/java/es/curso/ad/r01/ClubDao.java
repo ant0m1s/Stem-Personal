@@ -123,5 +123,20 @@ public class ClubDao {
 
     }
     // R01.4: la FK de MySQL sigue siendo la última garantía.
+    // Código de error de MySQL: "no se puede borrar el padre porque tiene hijos"
+    private static final int ER_ROW_IS_REFERENCED = 1451;
+
+    public boolean borrarControlado(int id) throws SQLException {
+        String sql = "delete from club where id = ?";
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+            sentencia.setInt(1, id);
+            return sentencia.executeUpdate() == 1;
+        } catch (SQLException e) {
+            if (e.getErrorCode() == ER_ROW_IS_REFERENCED) {
+                throw new SQLException("No se puede borrar el club " + id + ": tiene jugadores o movimientos asociados (FK lo impide)", e.getSQLState(), e.getErrorCode(), e);
+            }
+            throw e;
+        }
+    }
     // R01.5: aritmética decimal en MySQL, no en una lista Java.
 }
