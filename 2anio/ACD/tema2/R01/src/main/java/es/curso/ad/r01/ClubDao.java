@@ -139,4 +139,17 @@ public class ClubDao {
         }
     }
     // R01.5: aritmética decimal en MySQL, no en una lista Java.
+
+    public boolean aumentarPresupuesto(int id, BigDecimal cantidad) throws SQLException {
+        if (cantidad == null || cantidad.signum() <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser positiva: " + cantidad);
+        }
+
+        String sql = "update club set presupuesto = presupuesto + ? where id = ?";
+        try (Connection conexion = Conexion.abrir(); PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+            sentencia.setBigDecimal(1, cantidad);
+            sentencia.setInt(2, id);
+            return sentencia.executeUpdate() == 1;
+        }
+    }
 }

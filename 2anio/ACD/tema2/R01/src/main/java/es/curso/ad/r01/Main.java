@@ -28,6 +28,9 @@ public class Main {
 
             System.out.println("\nEjercicio 4: Baja controlada");
             probarEjercicio4(clubes, jugadores);
+
+            System.out.println("\nEjercicio 5: Aumentar Presupuesto");
+            probarEjercicio5(clubes);
         } catch (SQLException e) {
             System.err.println("Error SQL [" + e.getSQLState() + "]: " + e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -113,7 +116,8 @@ public class Main {
             if (clubVacio != null) {
                 clubes.borrar(clubVacio);   // sin jugadores: se puede borrar
 
-                        }System.out.println("Club vacío eliminado");
+            }
+            System.out.println("Club vacío eliminado");
         }
     }
 
@@ -145,8 +149,61 @@ public class Main {
                     + clubes.borrarControlado(clubVacio));
         } finally {
             // Limpieza en orden: hijo (jugador) y luego padre (club)
-            if (jugadorTemporal != null) jugadores.borrarJugador(jugadorTemporal);
-            if (clubConJugador != null) clubes.borrarControlado(clubConJugador);
+            if (jugadorTemporal != null) {
+                jugadores.borrarJugador(jugadorTemporal);
+            }
+            if (clubConJugador != null) {
+                clubes.borrarControlado(clubConJugador);
+            }
+            System.out.println("Datos de prueba eliminados");
+        }
+    }
+
+    private static void probarEjercicio5(ClubDao clubes) throws SQLException {
+        Integer clubTemporal = null;
+        try {
+            // Caso 1: importe cero o negativo -> rechazado en Java
+            try {
+                clubes.aumentarPresupuesto(1, BigDecimal.ZERO);
+                System.out.println("Error: se ha aceptado  cantidad 0");
+            } catch (IllegalArgumentException e) {
+                System.out.println("Cantidad 0 rechazada -> " + e.getMessage());
+            }
+            try {
+                clubes.aumentarPresupuesto(1, new BigDecimal("-50.00"));
+                System.out.println("Error: se ha aceptado cantidad negativa");
+            } catch (IllegalArgumentException e) {
+                System.out.println("Cantidad negativa rechazada -> " + e.getMessage());
+            }
+
+            // Caso 2: club inexistente -> false (0 filas afectadas)
+            System.out.println("Aumentar club 9999 (no existe): " + clubes.aumentarPresupuesto(9999, new BigDecimal("10.00")));
+
+            // Caso 3: decimal exacto, sobre un club TEMPORAL (no tocamos presupuestos reales)
+            clubTemporal = clubes.insertar("Prueba R01 presupuesto " + System.nanoTime(),
+                    "Granada", new BigDecimal("10.50"));
+            boolean actualizado = clubes.aumentarPresupuesto(clubTemporal, new BigDecimal("0.25"));
+            BigDecimal resultado = clubes.buscar(clubTemporal).orElseThrow().presupuesto();
+            BigDecimal esperado = new BigDecimal("10.75");
+
+            System.out.println("Club temporal (ID " + clubTemporal + "): 10.50 + 0.25 = "
+                    + resultado + " (actualizado: " + actualizado + ")");
+            System.out.println("¿Es exactamente 10.75? " + (resultado.compareTo(esperado) == 0));
+
+            // Extra: comparación con double
+            System.out.println("Con double: 0.1 + 0.2 = " + (0.1 + 0.2) + "  <- por eso usamos BigDecimal");
+
+            // Extra: más de 2 decimales -> rechazado
+            try {
+                clubes.aumentarPresupuesto(clubTemporal, new BigDecimal("0.255"));
+            } catch (IllegalArgumentException e) {
+                System.out.println("Tres decimales rechazados -> " + e.getMessage());
+            }
+
+        } finally {
+            if (clubTemporal != null) {
+                clubes.borrar(clubTemporal);
+            }
             System.out.println("Datos de prueba eliminados");
         }
     }
