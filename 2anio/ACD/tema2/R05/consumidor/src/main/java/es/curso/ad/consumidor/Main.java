@@ -17,6 +17,7 @@ public class Main {
             System.out.println("Club con ID 2: " + repo.buscar(2).orElse(null));
 
             // ===== R05 · Ejercicio 4: llamadas a las operaciones del ejercicio 1 =====
+            //clubesPorPresupuesto()
             System.out.println("\n=== 1b: clubesPorPresupuesto ===");
             System.out.println("Entre 1000 y 2500: "
                     + repo.clubesPorPresupuesto(new BigDecimal("1000"), new BigDecimal("2500")));
@@ -28,6 +29,10 @@ public class Main {
             } catch (IllegalArgumentException e) {
                 System.out.println("Rango inválido rechazado -> " + e.getMessage());
             }
+            //listarPlantilla()
+            System.out.println("\n=== 1c: listarPlantilla ===");
+            System.out.println("Plantilla del club 1 (con jugadores): " + repo.listarPlantilla(1));
+            System.out.println("Plantilla del club 3 (sin jugadores): " + repo.listarPlantilla(3));
             // ===== R05 · Ejercicio 4: ejecutar las pruebas del ejercicio 3 =====
 
         } catch (SQLException e) {

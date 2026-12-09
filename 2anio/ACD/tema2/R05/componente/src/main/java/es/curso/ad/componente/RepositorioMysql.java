@@ -78,5 +78,27 @@ public class RepositorioMysql implements RepositorioClubes {
         }
         return resultado;
     }
+
+    @Override
+    public List<Jugador> listarPlantilla(int clubId) throws SQLException {
+        List<Jugador> resultado = new ArrayList<>();
+        String sql = "SELECT id, nombre, dorsal, club_id FROM jugador "
+                + "WHERE club_id = ? ORDER BY dorsal";
+        try (Connection con = DriverManager.getConnection(url, usuario, clave); PreparedStatement st = con.prepareStatement(sql)) {
+            st.setInt(1, clubId);
+            try (ResultSet rs = st.executeQuery()) {
+                while (rs.next()) {
+                    resultado.add(new Jugador(
+                            rs.getInt("id"),
+                            rs.getString("nombre"),
+                            rs.getInt("dorsal"),
+                            rs.getInt("club_id")
+                    ));
+                }
+            }
+        }
+        return resultado;
+    }
+
     // ===== R05 · Ejercicio 2: registrarClubConPlantilla (transacción) =====
 }

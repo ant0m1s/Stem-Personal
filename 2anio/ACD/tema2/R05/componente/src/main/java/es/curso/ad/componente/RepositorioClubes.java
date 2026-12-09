@@ -14,7 +14,7 @@ public interface RepositorioClubes {
 
     // ===== R05 · Ejercicio 1 =====
     List<Club> clubesPorPresupuesto(BigDecimal minimo, BigDecimal maximo) throws SQLException;
-    // TODO listarPlantilla(int clubId)
+    List<Jugador> listarPlantilla(int clubId) throws SQLException;
     // TODO historialMovimientos(int clubId)
 
     // ===== R05 · Ejercicio 2 =====
