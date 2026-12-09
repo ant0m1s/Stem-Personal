@@ -836,6 +836,85 @@ ResumenClub r = lista.stream()
 ```
 
 
+## Comandos de Docker y MySQL
+
+ID del contenedor de MySQL (los demás comandos usan $c):
+
+```powershell
+$c = docker ps -qf "publish=3307"
+```
+
+### Docker Compose (desde la carpeta del compose.yaml)
+
+```powershell
+docker compose up -d          # crear y arrancar (la 1.ª vez ejecuta los scripts de init)
+docker compose ps             # estado de los contenedores
+docker compose logs -f        # mensajes de MySQL en directo (Ctrl+C para salir)
+docker compose stop           # parar sin borrar
+docker compose start          # arrancar lo parado
+docker compose restart        # parar y arrancar
+docker compose down           # parar y borrar contenedores (los datos se conservan)
+docker compose down -v        # parar y borrar contenedores Y VOLUMEN (se pierden TODOS los datos)
+docker compose pull           # descargar la última versión de la imagen
+```
+
+### Docker
+
+```powershell
+docker --version
+docker compose version
+docker ps                     # contenedores en marcha
+docker ps -a                  # todos, también los parados
+docker images                 # imágenes descargadas
+docker volume ls              # volúmenes (donde están los datos)
+docker logs $c                # mensajes del contenedor
+docker exec -it $c bash       # terminal dentro del contenedor (exit para salir)
+docker cp .\archivo.sql "${c}:/tmp/archivo.sql"     # Windows -> contenedor
+docker cp "${c}:/tmp/archivo.sql" .\archivo.sql     # contenedor -> Windows
+docker stop $c
+docker start $c
+docker inspect $c             # configuración completa
+docker stats                  # consumo de CPU y memoria (Ctrl+C para salir)
+```
+
+### MySQL dentro del contenedor
+
+Consola interactiva (exit para salir):
+
+```powershell
+docker exec -it $c mysql -uad_user -pad_pass ad_ud2
+docker exec -it $c mysql -uroot -proot_clase
+```
+
+Sentencias útiles dentro de la consola:
+
+```sql
+SHOW DATABASES;
+USE navidad_modelo_01;
+SHOW TABLES;
+DESCRIBE producto;
+SHOW CREATE TABLE producto\G
+SHOW PROCEDURE STATUS WHERE Db = 'navidad_modelo_01';
+CALL contar_pedidos_cliente(1, @t);
+SELECT @t;
+SHOW GRANTS FOR 'ad_user'@'%';
+DROP DATABASE navidad_modelo_01;
+```
+
+Una sola sentencia sin entrar en la consola:
+
+```powershell
+docker exec -it $c mysql -uad_user -pad_pass ad_ud2 -e "SELECT * FROM club;"
+```
+
+### Copia de seguridad de una base
+
+```powershell
+docker exec $c sh -c "mysqldump -uroot -proot_clase navidad_modelo_01 > /tmp/copia.sql"
+docker cp "${c}:/tmp/copia.sql" .\copia.sql
+```
+
+
 ## Comandos Maven (R05)
 
 ```powershell
