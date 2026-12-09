@@ -100,5 +100,30 @@ public class RepositorioMysql implements RepositorioClubes {
         return resultado;
     }
 
+    @Override
+    public List<MovimientoClub> historialMovimientos(int clubId) throws SQLException {
+        List<MovimientoClub> resultado = new ArrayList<>();
+        String sql = "select m.id, o.nombre as origen, d.nombre as destino, m.importe "
+                + "from movimiento m "
+                + "join club o on m.club_origen_id = o.id "
+                + "join club d on m.club_destino_id = d.id "
+                + "where m.club_origen_id = ? or m.club_destino_id = ? "
+                + "order by m.id desc";
+        try (Connection con = DriverManager.getConnection(url, usuario, clave); PreparedStatement st = con.prepareStatement(sql)) {
+            st.setInt(1, clubId);
+            st.setInt(2, clubId);  
+            try (ResultSet rs = st.executeQuery()) {
+                while (rs.next()) {
+                    resultado.add(new MovimientoClub(
+                        rs.getLong("id"),
+                        rs.getString("origen"),
+                        rs.getString("destino"),
+                        rs.getBigDecimal("importe")));
+                }
+            }
+        }
+        return resultado;
+    }
+
     // ===== R05 · Ejercicio 2: registrarClubConPlantilla (transacción) =====
 }

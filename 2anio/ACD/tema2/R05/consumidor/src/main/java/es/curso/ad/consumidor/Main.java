@@ -33,6 +33,11 @@ public class Main {
             System.out.println("\n=== 1c: listarPlantilla ===");
             System.out.println("Plantilla del club 1 (con jugadores): " + repo.listarPlantilla(1));
             System.out.println("Plantilla del club 3 (sin jugadores): " + repo.listarPlantilla(3));
+
+            //historialMovimientos()
+            System.out.println("\n=== 1d: historialMovimientos ===");
+            System.out.println("Movimientos del club 1 (entrada y salida): " + repo.historialMovimientos(1));
+            System.out.println("Movimientos del club 3 (sin movimientos): " + repo.historialMovimientos(3));
             // ===== R05 · Ejercicio 4: ejecutar las pruebas del ejercicio 3 =====
 
         } catch (SQLException e) {
