@@ -30,8 +30,24 @@ public class PruebasRepositorio {
                 && plantilla.get(1).dorsal() == 8
                 && plantilla.get(2).dorsal() == 10, "Orden de dorsales incorrecto");
 
-        // TODO 2. Rollback: club con dorsales repetidos (2.º y 3.º)
-        //         -> debe lanzar SQLException 1062 y el club NO debe aparecer en listar()
+        String nombreFallido = "Club rollback " + System.nanoTime();
+        boolean fallo = false;
+        try {
+            repo.registrarClubConPlantilla(nombreFallido, "Granada", presupuesto,
+                    List.of(new AltaJugador("Uno", 1), new AltaJugador("Dos", 2), new AltaJugador("Tres", 2)));
+
+        } catch (SQLException e) {
+            if (e.getErrorCode() != 1062) {
+                throw e;
+            }
+            fallo = true;
+        }
+        comprobar(fallo, "Debería haber saltado SQLException 1062");
+
+        for (Club c : repo.listar()) {
+            comprobar(!c.nombre().equals(nombreFallido), "El club no debería existir");
+        }
+
     }
 
     private static void comprobar(boolean condicion, String mensaje) {

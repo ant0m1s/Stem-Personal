@@ -60,7 +60,8 @@ public class Main {
             boolean existe = repo.listar().stream().anyMatch(c -> c.nombre().equals(nombreMal));
             System.out.println("¿Se ha guardado el club fallido? " + existe);
             // ===== R05 · Ejercicio 4: ejecutar las pruebas del ejercicio 3 =====
-
+            PruebasRepositorio.ejecutar(repo);
+            System.out.println("\nPruebas superadas: alta de plantilla, club_id, orden y rollback.");
         } catch (SQLException e) {
             System.err.println("Error SQL [" + e.getSQLState() + ", " + e.getErrorCode() + "]: " + e.getMessage());
         } catch (IllegalArgumentException e) {
