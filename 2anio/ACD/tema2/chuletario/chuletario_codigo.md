@@ -9,6 +9,10 @@ Versión R05: el código ya usa `DriverManager.getConnection(url, usuario, clave
 y `construir(rs)`, como tu `RepositorioMysql`.
 Para un proyecto estilo R01, cambia esas dos cosas por `Conexion.abrir()` y `leerClub(rs)`.
 
+Para REPASO: los proyectos traen un método privado `abrir()`, así que cambia
+`DriverManager.getConnection(url, usuario, clave)` por `abrir()`. No hay `construir`:
+crea cada record con `new ...` dentro del while.
+
 Las líneas marcadas con `// CAMBIA` son las que tienes que adaptar en cada ejercicio.
 
 
@@ -213,6 +217,190 @@ public int registrarClubConPlantilla(String nombre, String ciudad, BigDecimal pr
 }
 ```
 
+### F2 · Transacción con lectura y UPDATE condicionado
+
+Leer un dato, descontar solo si hay suficiente, sumar en el otro lado y registrar.
+
+```java
+public int transferir(int origenId, int destinoId, BigDecimal importe) throws SQLException {
+    if (origenId == destinoId) {
+        throw new IllegalArgumentException("Origen y destino iguales");
+    }
+    if (importe == null || importe.signum() <= 0) {
+        throw new IllegalArgumentException("Importe no válido");
+    }
+
+    try (Connection con = DriverManager.getConnection(url, usuario, clave)) {
+        con.setAutoCommit(false);
+        try {
+            // 1. LEER un dato dentro de la transacción (FOR UPDATE bloquea la fila hasta el commit)
+            BigDecimal saldo;
+            try (PreparedStatement st = con.prepareStatement(
+                    "SELECT presupuesto FROM club WHERE id = ? FOR UPDATE")) {
+                st.setInt(1, origenId);
+                try (ResultSet rs = st.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new SQLException("El club de origen no existe");
+                    }
+                    saldo = rs.getBigDecimal("presupuesto");
+                }
+            }
+
+            // 2. DESCONTAR solo si hay suficiente: la condición va en el WHERE
+            try (PreparedStatement st = con.prepareStatement(
+                    "UPDATE club SET presupuesto = presupuesto - ? WHERE id = ? AND presupuesto >= ?")) {
+                st.setBigDecimal(1, importe);
+                st.setInt(2, origenId);
+                st.setBigDecimal(3, importe);
+                if (st.executeUpdate() != 1) {
+                    throw new SQLException("Saldo insuficiente");
+                }
+            }
+
+            // 3. SUMAR en el otro lado
+            try (PreparedStatement st = con.prepareStatement(
+                    "UPDATE club SET presupuesto = presupuesto + ? WHERE id = ?")) {
+                st.setBigDecimal(1, importe);
+                st.setInt(2, destinoId);
+                if (st.executeUpdate() != 1) {
+                    throw new SQLException("El club de destino no existe");
+                }
+            }
+
+            // 4. REGISTRAR y recuperar el ID generado
+            int idMovimiento;
+            try (PreparedStatement st = con.prepareStatement(
+                    "INSERT INTO movimiento(club_origen_id, club_destino_id, importe) VALUES (?, ?, ?)",
+                    Statement.RETURN_GENERATED_KEYS)) {
+                st.setInt(1, origenId);
+                st.setInt(2, destinoId);
+                st.setBigDecimal(3, importe);
+                st.executeUpdate();
+                try (ResultSet claves = st.getGeneratedKeys()) {
+                    if (!claves.next()) {
+                        throw new SQLException("No se ha generado el ID");
+                    }
+                    idMovimiento = claves.getInt(1);
+                }
+            }
+
+            con.commit();
+            return idMovimiento;
+        } catch (SQLException e) {
+            con.rollback();
+            throw e;
+        }
+    }
+}
+```
+
+Calcular con un dato leído (precio por cantidad):
+
+```java
+BigDecimal importe = precio.multiply(BigDecimal.valueOf(cantidad));
+```
+
+Salir con false a mitad de transacción (cuando el enunciado pide false en vez de excepción):
+
+```java
+if (origenId == destinoId) {
+    con.rollback();
+    return false;
+}
+```
+
+### G · Procedimiento almacenado con parámetro OUT
+
+Archivo procedimiento.sql (contar):
+
+```sql
+DROP PROCEDURE IF EXISTS contar_jugadores_club;
+DELIMITER //
+CREATE PROCEDURE contar_jugadores_club(IN p_club_id INT, OUT p_total INT)
+BEGIN
+    SELECT COUNT(*) INTO p_total
+    FROM jugador
+    WHERE club_id = p_club_id;
+END //
+DELIMITER ;
+```
+
+Variante suma (0 si no hay filas):
+
+```sql
+SELECT COALESCE(SUM(unidades), 0) INTO p_total
+FROM existencia
+WHERE almacen_id = p_almacen_id;
+```
+
+Probarlo en MySQL:
+
+```sql
+CALL contar_jugadores_club(1, @t);
+SELECT @t;
+```
+
+Llamarlo desde Java (imports: java.sql.CallableStatement y java.sql.Types; con java.sql.* ya están):
+
+```java
+public int contarJugadoresClub(int clubId) throws SQLException {
+    try (Connection con = DriverManager.getConnection(url, usuario, clave);
+         CallableStatement cs = con.prepareCall("{CALL contar_jugadores_club(?, ?)}")) {
+        cs.setInt(1, clubId);
+        cs.registerOutParameter(2, Types.INTEGER);
+        cs.execute();
+        return cs.getInt(2);
+    }
+}
+```
+
+### H · Consulta que devuelve un solo valor
+
+Un número (COUNT siempre devuelve una fila):
+
+```java
+public int contarMovimientos() throws SQLException {
+    try (Connection con = DriverManager.getConnection(url, usuario, clave);
+         PreparedStatement st = con.prepareStatement("SELECT COUNT(*) FROM movimiento");
+         ResultSet rs = st.executeQuery()) {
+        rs.next();
+        return rs.getInt(1);
+    }
+}
+```
+
+Una suma (COALESCE convierte el NULL de "no hay filas" en 0):
+
+```java
+public BigDecimal presupuestoTotalPorCiudad(String ciudad) throws SQLException {
+    String sql = "SELECT COALESCE(SUM(presupuesto), 0) FROM club WHERE ciudad = ?";
+    try (Connection con = DriverManager.getConnection(url, usuario, clave);
+         PreparedStatement st = con.prepareStatement(sql)) {
+        st.setString(1, ciudad);
+        try (ResultSet rs = st.executeQuery()) {
+            rs.next();
+            return rs.getBigDecimal(1);
+        }
+    }
+}
+```
+
+Un valor que puede no existir (Optional):
+
+```java
+public Optional<Integer> unidadesDe(int regaloId, int almacenId) throws SQLException {
+    String sql = "SELECT unidades FROM existencia WHERE regalo_id = ? AND almacen_id = ?";
+    try (Connection con = DriverManager.getConnection(url, usuario, clave);
+         PreparedStatement st = con.prepareStatement(sql)) {
+        st.setInt(1, regaloId);
+        st.setInt(2, almacenId);
+        try (ResultSet rs = st.executeQuery()) {
+            return rs.next() ? Optional.of(rs.getInt(1)) : Optional.empty();
+        }
+    }
+}
+```
+
 
 ## Consultas SQL comunes
 
@@ -300,6 +488,51 @@ st.setInt(2, id);
 ```
 
 
+### Más patrones de consulta
+
+Los que no tienen ninguno, con LEFT JOIN:
+
+```java
+String sql = "SELECT c.id, c.nombre "
+           + "FROM club c LEFT JOIN jugador j ON j.club_id = c.id "
+           + "WHERE j.id IS NULL "
+           + "ORDER BY c.nombre";
+```
+
+Los que no tienen ninguno, con NOT EXISTS:
+
+```java
+String sql = "SELECT c.id, c.nombre FROM club c "
+           + "WHERE NOT EXISTS (SELECT 1 FROM jugador j WHERE j.club_id = c.id) "
+           + "ORDER BY c.nombre";
+```
+
+UPDATE condicionado (1 = cambiado; 0 = no existe o ya estaba así):
+
+```java
+String sql = "UPDATE tabla SET disponible = FALSE WHERE id = ? AND disponible = TRUE";
+st.setInt(1, id);
+return st.executeUpdate() == 1;
+```
+
+JOIN entre dos tablas con filtro y orden doble:
+
+```java
+String sql = "SELECT j.id, j.nombre, j.dorsal, c.nombre AS club, c.ciudad "
+           + "FROM jugador j JOIN club c ON j.club_id = c.id "
+           + "WHERE c.ciudad = ? AND j.dorsal <= ? "
+           + "ORDER BY c.nombre, j.nombre";
+```
+
+Validar que un texto es uno de varios valores permitidos:
+
+```java
+if (turno == null || !(turno.equals("MANANA") || turno.equals("TARDE"))) {
+    throw new IllegalArgumentException("Turno no válido: " + turno);
+}
+```
+
+
 ## Errores y excepciones
 
 Los dos catch del main:
@@ -324,6 +557,60 @@ Crear movimientos de prueba (entrada y salida del club 1):
 
 ```powershell
 docker exec -it $(docker ps -qf "publish=3307") mysql -uad_user -pad_pass ad_ud2 -e "INSERT INTO movimiento(club_origen_id, club_destino_id, importe) VALUES (1, 2, 1.00), (2, 1, 1.00);"
+```
+
+
+### Cargar un script SQL en MySQL
+
+Importante: no uses `Get-Content ... | docker exec`. PowerShell 5.1 cambia las tildes por `?`
+al pasar el texto por la tubería y los datos se guardan mal (Domin??). Copia el archivo
+dentro del contenedor y cárgalo allí.
+
+Cargar el script de un modelo (con root, porque hace GRANT). Desde la carpeta del .sql:
+
+```powershell
+$c = docker ps -qf "publish=3307"
+docker cp .\01_jugueteria.sql "${c}:/tmp/script.sql"
+docker exec $c sh -c "mysql -uroot -proot_clase < /tmp/script.sql"
+```
+
+Comprobar que se ha creado y que las tildes se ven bien:
+
+```powershell
+docker exec -it $(docker ps -qf "publish=3307") mysql -uad_user -pad_pass navidad_modelo_01 -e "SELECT nombre FROM categoria;"
+```
+
+Cargar un procedimiento (en la base del modelo):
+
+```powershell
+$c = docker ps -qf "publish=3307"
+docker cp .\procedimiento.sql "${c}:/tmp/proc.sql"
+docker exec $c sh -c "mysql -uad_user -pad_pass navidad_modelo_01 < /tmp/proc.sql"
+```
+
+Volver a los datos iniciales (borrar la base y cargar otra vez; luego recargar el procedimiento):
+
+```powershell
+$c = docker ps -qf "publish=3307"
+docker exec $c mysql -uroot -proot_clase -e "DROP DATABASE navidad_modelo_01;"
+docker cp .\01_jugueteria.sql "${c}:/tmp/script.sql"
+docker exec $c sh -c "mysql -uroot -proot_clase < /tmp/script.sql"
+```
+
+URL de Java para cada modelo:
+
+```java
+String url = "jdbc:mysql://localhost:3307/navidad_modelo_01?connectionTimeZone=UTC";
+```
+
+Dependencia del componente en el pom.xml del consumidor (copia groupId, artifactId y version del pom del componente):
+
+```xml
+<dependency>
+  <groupId>es.curso.ad</groupId>
+  <artifactId>componente-juguetes</artifactId>
+  <version>1.0-SNAPSHOT</version>
+</dependency>
 ```
 
 
