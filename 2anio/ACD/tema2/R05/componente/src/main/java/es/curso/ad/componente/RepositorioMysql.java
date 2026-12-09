@@ -1,5 +1,6 @@
 package es.curso.ad.componente;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -11,6 +12,7 @@ import java.util.Optional;
 
 // CÓMO se hacen las operaciones con MySQL (implementa la interfaz)
 public class RepositorioMysql implements RepositorioClubes {
+
     private final String url;
     private final String usuario;
     private final String clave;
@@ -24,10 +26,8 @@ public class RepositorioMysql implements RepositorioClubes {
     @Override
     public List<Club> listar() throws SQLException {
         List<Club> resultado = new ArrayList<>();
-        try (Connection con = DriverManager.getConnection(url, usuario, clave);
-             PreparedStatement st = con.prepareStatement(
-                     "SELECT id, nombre, ciudad FROM club ORDER BY id");
-             ResultSet filas = st.executeQuery()) {
+        try (Connection con = DriverManager.getConnection(url, usuario, clave); PreparedStatement st = con.prepareStatement(
+                "SELECT id, nombre, ciudad, presupuesto FROM club ORDER BY id"); ResultSet filas = st.executeQuery()) {
             while (filas.next()) {
                 resultado.add(construir(filas));
             }
@@ -37,12 +37,13 @@ public class RepositorioMysql implements RepositorioClubes {
 
     @Override
     public Optional<Club> buscar(int id) throws SQLException {
-        try (Connection con = DriverManager.getConnection(url, usuario, clave);
-             PreparedStatement st = con.prepareStatement(
-                     "SELECT id, nombre, ciudad FROM club WHERE id = ?")) {
+        try (Connection con = DriverManager.getConnection(url, usuario, clave); PreparedStatement st = con.prepareStatement(
+                "SELECT id, nombre, ciudad, presupuesto FROM club WHERE id = ?")) {
             st.setInt(1, id);
             try (ResultSet filas = st.executeQuery()) {
-                if (filas.next()) return Optional.of(construir(filas));
+                if (filas.next()) {
+                    return Optional.of(construir(filas));
+                }
             }
         }
         return Optional.empty();
@@ -51,10 +52,31 @@ public class RepositorioMysql implements RepositorioClubes {
     // Convierte la fila actual en un Club (R05 · 1a: añade aquí el presupuesto)
     private Club construir(ResultSet filas) throws SQLException {
         return new Club(filas.getInt("id"),
-                filas.getString("nombre"), filas.getString("ciudad"));
+                filas.getString("nombre"), filas.getString("ciudad"), filas.getBigDecimal("presupuesto"));
     }
 
     // ===== R05 · Ejercicio 1: clubesPorPresupuesto, listarPlantilla, historialMovimientos =====
+    @Override
+    public List<Club> clubesPorPresupuesto(BigDecimal minimo, BigDecimal maximo) throws SQLException {
+        if (minimo == null || maximo == null
+                || minimo.signum() < 0 || maximo.signum() < 0
+                || minimo.compareTo(maximo) > 0) {
+            throw new IllegalArgumentException("Rango no válido");
+        }
 
+        List<Club> resultado = new ArrayList<>();
+        String sql = "SELECT id, nombre, ciudad, presupuesto FROM club "
+                + "WHERE presupuesto between ? and ? ORDER BY presupuesto desc, nombre";
+        try (Connection con = DriverManager.getConnection(url, usuario, clave); PreparedStatement st = con.prepareStatement(sql)) {
+            st.setBigDecimal(1, minimo);
+            st.setBigDecimal(2, maximo);
+            try (ResultSet rs = st.executeQuery()) {
+                while (rs.next()) {
+                    resultado.add(construir(rs));
+                }
+            }
+        }
+        return resultado;
+    }
     // ===== R05 · Ejercicio 2: registrarClubConPlantilla (transacción) =====
 }
