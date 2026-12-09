@@ -58,7 +58,20 @@ public class RepositorioMysql implements RepositorioJuguetes {
 
     }
 
+    @Override
     public List<ResumenCategoria> resumenCategorias() throws SQLException {
-        throw new UnsupportedOperationException("Pendiente de implementar");
+        String sql = "SELECT c.id, c.nombre, COUNT(p.id) AS total "
+                + "FROM categoria c LEFT JOIN producto p ON p.categoria_id = c.id "
+                + "GROUP BY c.id, c.nombre ORDER BY c.nombre";
+        List<ResumenCategoria> resultado = new ArrayList<>();
+        try (Connection con = abrir(); PreparedStatement st = con.prepareStatement(sql); ResultSet rs = st.executeQuery()) {
+            while (rs.next()) {
+                resultado.add(new ResumenCategoria(
+                        rs.getInt("id"),
+                        rs.getString("nombre"),
+                        rs.getLong("total")));
+            }
+        }
+        return resultado;
     }
 }
