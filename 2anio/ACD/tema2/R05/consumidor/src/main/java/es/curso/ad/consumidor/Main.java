@@ -3,6 +3,7 @@ package es.curso.ad.consumidor;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 
+import es.curso.ad.componente.AltaJugador;
 import es.curso.ad.componente.RepositorioClubes;
 import es.curso.ad.componente.RepositorioMysql;
 
@@ -38,6 +39,26 @@ public class Main {
             System.out.println("\n=== 1d: historialMovimientos ===");
             System.out.println("Movimientos del club 1 (entrada y salida): " + repo.historialMovimientos(1));
             System.out.println("Movimientos del club 3 (sin movimientos): " + repo.historialMovimientos(3));
+
+            System.out.println("\n=== 2: registrarClubConPlantilla ===");
+            // Caso correcto: club con 3 jugadores
+            String nombreOk = "Club prueba " + System.nanoTime();
+            int idNuevo = repo.registrarClubConPlantilla(nombreOk, "Granada", new BigDecimal("100.00"),
+                    java.util.List.of(new AltaJugador("Ana", 8), new AltaJugador("Luis", 3), new AltaJugador("Eva", 10)));
+            System.out.println("Club creado con ID " + idNuevo + ": " + repo.buscar(idNuevo).orElse(null));
+            System.out.println("Su plantilla: " + repo.listarPlantilla(idNuevo));
+
+            // Caso con fallo: el 2.º y el 3.º tienen el mismo dorsal -> rollback
+            String nombreMal = "Club rollback " + System.nanoTime();
+            try {
+                repo.registrarClubConPlantilla(nombreMal, "Granada", new BigDecimal("100.00"),
+                        java.util.List.of(new AltaJugador("Uno", 1), new AltaJugador("Dos", 2), new AltaJugador("Tres", 2)));
+                System.out.println("ERROR: se ha permitido un dorsal repetido");
+            } catch (java.sql.SQLException e) {
+                System.out.println("Dorsal repetido -> código " + e.getErrorCode() + ", se hace rollback");
+            }
+            boolean existe = repo.listar().stream().anyMatch(c -> c.nombre().equals(nombreMal));
+            System.out.println("¿Se ha guardado el club fallido? " + existe);
             // ===== R05 · Ejercicio 4: ejecutar las pruebas del ejercicio 3 =====
 
         } catch (SQLException e) {

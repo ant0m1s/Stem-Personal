@@ -6,6 +6,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -111,14 +112,14 @@ public class RepositorioMysql implements RepositorioClubes {
                 + "order by m.id desc";
         try (Connection con = DriverManager.getConnection(url, usuario, clave); PreparedStatement st = con.prepareStatement(sql)) {
             st.setInt(1, clubId);
-            st.setInt(2, clubId);  
+            st.setInt(2, clubId);
             try (ResultSet rs = st.executeQuery()) {
                 while (rs.next()) {
                     resultado.add(new MovimientoClub(
-                        rs.getLong("id"),
-                        rs.getString("origen"),
-                        rs.getString("destino"),
-                        rs.getBigDecimal("importe")));
+                            rs.getLong("id"),
+                            rs.getString("origen"),
+                            rs.getString("destino"),
+                            rs.getBigDecimal("importe")));
                 }
             }
         }
@@ -126,4 +127,62 @@ public class RepositorioMysql implements RepositorioClubes {
     }
 
     // ===== R05 · Ejercicio 2: registrarClubConPlantilla (transacción) =====
+    @Override
+    public int registrarClubConPlantilla(String nombre, String ciudad, BigDecimal presupuesto,
+            List<AltaJugador> plantilla) throws SQLException {
+
+        if (nombre == null || nombre.isBlank()) {
+            throw new IllegalArgumentException("El nombre no puede estar vacío");
+        }
+        if (ciudad == null || ciudad.isBlank()) {
+            throw new IllegalArgumentException("La ciudad no puede estar vacía");
+        }
+        if (presupuesto == null || presupuesto.signum() < 0
+                || presupuesto.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException("Presupuesto no válido");
+        }
+        if (plantilla == null || plantilla.isEmpty()) {
+            throw new IllegalArgumentException("La plantilla no puede estar vacía");
+        }
+        for (AltaJugador j : plantilla) {
+            if (j == null || j.nombre() == null || j.nombre().isBlank() || j.dorsal() <= 0) {
+                throw new IllegalArgumentException("Jugador no válido: " + j);
+            }
+        }
+
+        String sqlPadre = "INSERT INTO club(nombre, ciudad, presupuesto) VALUES (?, ?, ?)";
+        String sqlHijo = "INSERT INTO jugador(nombre, dorsal, club_id) VALUES (?, ?, ?)";
+
+        try (Connection con = DriverManager.getConnection(url, usuario, clave)) {
+            con.setAutoCommit(false);
+            try {
+                int idPadre;
+                try (PreparedStatement st = con.prepareStatement(sqlPadre, Statement.RETURN_GENERATED_KEYS)) {
+                    st.setString(1, nombre.trim());
+                    st.setString(2, ciudad.trim());
+                    st.setBigDecimal(3, presupuesto);
+                    st.executeUpdate();
+                    try (ResultSet claves = st.getGeneratedKeys()) {
+                        if (!claves.next()) {
+                            throw new SQLException("No se ha obtenido el ID del club");
+                        }
+                        idPadre = claves.getInt(1);
+                    }
+                }
+                try (PreparedStatement st = con.prepareStatement(sqlHijo)) {
+                    for (AltaJugador j : plantilla) {
+                        st.setString(1, j.nombre().trim());
+                        st.setInt(2, j.dorsal());
+                        st.setInt(3, idPadre);
+                        st.executeUpdate();
+                    }
+                }
+                con.commit();
+                return idPadre;
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
+        }
+    }
 }

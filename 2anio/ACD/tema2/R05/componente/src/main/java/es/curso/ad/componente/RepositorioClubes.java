@@ -18,6 +18,6 @@ public interface RepositorioClubes {
     List<MovimientoClub> historialMovimientos(int clubId) throws SQLException;
 
     // ===== R05 · Ejercicio 2 =====
-    // TODO registrarClubConPlantilla(String nombre, String ciudad,
+    int registrarClubConPlantilla(String nombre, String ciudad, BigDecimal presupuesto, List<AltaJugador> plantilla) throws SQLException;
     //                                BigDecimal presupuesto, List<AltaJugador> plantilla)
 }
